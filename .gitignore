@@ -1,1 +1,29 @@
-passos
+passos.txt
+
+/bin/
+/dist/
+*.exe
+*.test
+
+# --- Cobertura e profiling ---
+*.out
+*.prof
+*.pprof
+coverage.html
+
+# --- Dados locais do broker (nunca commitar) ---
+/data/
+/tmp/
+
+# --- Resultados brutos de benchmark (o relatório vai em docs/experiments) ---
+/bench-results/
+
+# --- Editores e SO ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# --- Segredos ---
+.env
+.env.*

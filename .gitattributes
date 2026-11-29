@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+*.log         binary
+*.index       binary
+*.timeindex   binary
+*.bin         binary
+testdata/**/*.golden binary
+
+*.pb.go       linguist-generated=true
