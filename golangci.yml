@@ -1,0 +1,194 @@
+# =============================================================================
+# Ratatoskr — configuração do golangci-lint (formato v2)
+# Docs: https://golangci-lint.run/usage/configuration/
+# =============================================================================
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+  # Falha se algum go.mod/go.sum precisar ser alterado durante a análise.
+  modules-download-mode: readonly
+
+linters:
+  # Começamos do zero e ligamos cada linter de propósito (ver ADR/README do lint).
+  default: none
+  enable:
+    # --- Correção (o padrão do golangci-lint) ---
+    - errcheck # erro retornado e ignorado
+    - govet # análises oficiais do Go (inclui copylocks, printf, slog)
+    - ineffassign # atribuição que nunca é lida
+    - staticcheck # bugs, simplificações e estilo (inclui gosimple/stylecheck)
+    - unused # código morto
+
+    # --- Arquitetura ---
+    - depguard # regras de dependência (hexagonal + libs permitidas)
+
+    # --- Erros ---
+    - errorlint # comparar com errors.Is/As e usar %w
+    - errname # sentinelas ErrX, tipos XError
+
+    # --- Concorrência e context ---
+    - contextcheck # função que recebe ctx mas cria context.Background()
+    - fatcontext # context aninhado em loop (vazamento de memória)
+    - noctx # chamadas de rede/HTTP sem context
+
+    # --- Robustez ---
+    - exhaustive # switch sobre enum sem todos os casos (API keys, estados)
+    - gosec # segurança (com exceções abaixo)
+    - bodyclose # corpo de resposta HTTP não fechado
+
+    # --- Higiene ---
+    - nolintlint # //nolint precisa dizer qual linter e por quê
+    - sloglint # uso consistente do log/slog
+    - unconvert # conversão de tipo desnecessária
+    - unparam # parâmetro sempre com o mesmo valor ou nunca usado
+    - usestdlibvars # http.MethodGet em vez de "GET"
+    - misspell # erros de digitação em inglês
+
+  settings:
+    # -------------------------------------------------------------------------
+    # DEPGUARD: regras de arquitetura e de dependências.
+    # Uma importação é negada se QUALQUER regra que se aplica ao arquivo a negar.
+    # -------------------------------------------------------------------------
+    depguard:
+      rules:
+        # 1) Lista de dependências externas permitidas no projeto inteiro.
+        #    Qualquer lib nova precisa entrar aqui (e ser justificada num ADR).
+        allowed-deps:
+          list-mode: strict
+          files:
+            - $all
+          allow:
+            - $gostd
+            - github.com/Andersoncrs5/ratatoskr
+            - golang.org/x/sync # errgroup, semaphore
+            - github.com/prometheus/client_golang
+            - github.com/prometheus/client_model
+            - go.opentelemetry.io
+            - google.golang.org/grpc
+            - google.golang.org/protobuf
+            - github.com/klauspost/compress # zstd e snappy
+            - github.com/pierrec/lz4/v4
+            - go.uber.org/goleak
+            - go.yaml.in/yaml/v3
+            - github.com/jackc/pgx/v5 # restrito ao dedupstore (regra 6)
+            - github.com/stretchr/testify
+
+        # 2) Hexagonal: o núcleo não conhece transporte nenhum.
+        service-is-transport-agnostic:
+          list-mode: lax
+          files:
+            - "**/internal/service/**"
+          deny:
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/transport
+              desc: "internal/service não pode depender de transporte (arquitetura hexagonal)"
+            - pkg: github.com/Andersoncrs5/ratatoskr/pkg/protocol
+              desc: "o codec TCP é detalhe do adaptador tcp, não do serviço"
+            - pkg: net/http
+              desc: "HTTP pertence ao adaptador internal/transport/http"
+            - pkg: google.golang.org/grpc
+              desc: "gRPC pertence ao adaptador internal/transport/grpc"
+
+        # 3) API pública: pkg/ é usado por terceiros e não pode vazar internal/.
+        pkg-is-public:
+          list-mode: lax
+          files:
+            - "**/pkg/**"
+          deny:
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal
+              desc: "pkg/ é público e não pode importar internal/"
+
+        # 4) storage só sabe de arquivos.
+        storage-knows-only-files:
+          list-mode: lax
+          files:
+            - "**/internal/storage/**"
+          deny:
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/partition
+              desc: "storage não conhece partição (a dependência é partition -> storage)"
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/service
+              desc: "storage não conhece casos de uso"
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/transport
+              desc: "storage não conhece transporte"
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/group
+              desc: "storage não conhece consumer groups"
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/metadata
+              desc: "storage não conhece metadados"
+
+        # 5) Camadas de domínio abaixo do serviço não sobem na hierarquia.
+        domain-does-not-depend-upwards:
+          list-mode: lax
+          files:
+            - "**/internal/partition/**"
+            - "**/internal/group/**"
+            - "**/internal/metadata/**"
+          deny:
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/service
+              desc: "o serviço usa partition/group/metadata, nunca o contrário"
+            - pkg: github.com/Andersoncrs5/ratatoskr/internal/transport
+              desc: "domínio não conhece transporte"
+
+        # 6) Driver Postgres só no dedupstore de exemplo.
+        postgres-only-in-dedupstore:
+          list-mode: lax
+          files:
+            - $all
+            - "!**/pkg/client/dedupstore/**"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: "o driver Postgres é permitido apenas em pkg/client/dedupstore"
+
+    errcheck:
+      check-type-assertions: true
+
+    exhaustive:
+      # `default:` conta como tratamento explícito dos casos restantes.
+      default-signifies-exhaustive: true
+
+    gosec:
+      excludes:
+        # G115 (conversão de inteiro com overflow) dispara em todo o codec
+        # binário (int -> uint32 etc.). Os limites são validados explicitamente
+        # no código e cobertos por fuzzing.
+        - G115
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+    sloglint:
+      no-mixed-args: true # não misturar "k", v com slog.Attr na mesma chamada
+      static-msg: true # a mensagem é constante; dados vão nos atributos
+      key-naming-case: snake
+
+    misspell:
+      locale: US
+
+  exclusions:
+    generated: lax
+    presets:
+      - std-error-handling # ex.: não exigir checar erro de Close em defer comum
+    rules:
+      # Em testes, gosec e unparam geram mais ruído que valor.
+      - path: _test\.go
+        linters:
+          - gosec
+          - unparam
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      # Agrupa: stdlib, terceiros, e por último os pacotes do próprio módulo.
+      local-prefixes:
+        - github.com/Andersoncrs5/ratatoskr
+
+issues:
+  # Mostra todos os problemas, não só os 50 primeiros por linter.
+  max-issues-per-linter: 0
+  max-same-issues: 0
