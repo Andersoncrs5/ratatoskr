@@ -251,16 +251,16 @@ O formato do batch e do cabeçalho do segmento tem **magic byte/versão** desde 
 
 ## 8. Registro de decisões
 
-| ADR  | Decisão                                 | Status |
-| ---- | --------------------------------------- | ------ |
-| 0001 | Protocolo binário próprio sobre TCP     | M0.8   |
-| 0002 | Arquitetura hexagonal                   | M0.8   |
-| 0003 | Formato em disco versionado             | M1.1   |
-| 0004 | Formato dos índices                     | M2.1   |
-| 0005 | Durabilidade e políticas de fsync       | M2.9   |
-| 0006 | Modelo de concorrência                  | M3.1   |
-| 0007 | Ator × mutex na partição (benchmark)    | M3.5   |
-| 0008 | Formato do frame TCP                    | M3.8   |
-| 0009 | Offsets e atribuição em consumer groups | M5.1   |
-| 0010 | Deduplicação por message-id             | M6.1   |
-| 0011 | Semântica do gRPC em relação ao TCP     | M8.1   |
+| ADR                                       | Decisão                                 | Status    |
+| ----------------------------------------- | --------------------------------------- | --------- |
+| [0001](adr/0001-protocolo-binario-tcp.md) | Protocolo binário próprio sobre TCP     | ✅ Aceito |
+| [0002](adr/0002-arquitetura-hexagonal.md) | Arquitetura hexagonal                   | ✅ Aceito |
+| 0003                                      | Formato em disco versionado             | M1.1      |
+| 0004                                      | Formato dos índices                     | M2.1      |
+| 0005                                      | Durabilidade e políticas de fsync       | M2.9      |
+| 0006                                      | Modelo de concorrência                  | M3.1      |
+| 0007                                      | Ator × mutex na partição (benchmark)    | M3.5      |
+| 0008                                      | Formato do frame TCP                    | M3.8      |
+| 0009                                      | Offsets e atribuição em consumer groups | M5.1      |
+| 0010                                      | Deduplicação por message-id             | M6.1      |
+| 0011                                      | Semântica do gRPC em relação ao TCP     | M8.1      |
